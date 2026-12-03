@@ -1,0 +1,1144 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>电商定价与成本核算表</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+    .cell-input {
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 6px;
+      transition: all 0.15s ease;
+    }
+    .cell-input:hover {
+      background: #f8fafc;
+      border-color: #e2e8f0;
+    }
+    .cell-input:focus {
+      outline: none;
+      background: #ffffff;
+      border-color: #3b82f6;
+      box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.15);
+    }
+    .custom-scrollbar::-webkit-scrollbar {
+      height: 6px;
+      width: 6px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 9999px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+    .drag-over-row td {
+      border-top: 2px solid #2563eb !important;
+    }
+    .dragging-row {
+      opacity: 0.45;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- 顶部精简工具栏 -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-[1520px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+          </svg>
+        </div>
+        <h1 class="text-sm sm:text-base font-bold text-slate-900 truncate">电商定价与成本核算表</h1>
+        <span id="plan-total-badge" class="hidden sm:inline-flex items-center px-2 py-0.5 text-[11px] font-semibold rounded-full bg-blue-50 text-blue-700 border border-blue-100 tabular-nums shrink-0">
+          3 个方案
+        </span>
+      </div>
+
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <button id="btn-open-batch" type="button"
+          class="px-3 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors flex items-center gap-1.5 shadow-sm">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+          </svg>
+          批量添加售价
+        </button>
+        <button id="btn-add-plan" type="button"
+          class="px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors">
+          + 新增一行
+        </button>
+        <button id="btn-export-csv" type="button" title="导出为 Excel 兼容 CSV"
+          class="hidden md:inline-flex px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors">
+          导出CSV
+        </button>
+        <button id="btn-export-json" type="button" title="备份为 JSON"
+          class="hidden md:inline-flex px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors">
+          备份JSON
+        </button>
+        <button id="btn-import-json" type="button" title="导入 JSON 备份"
+          class="hidden md:inline-flex px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors">
+          导入
+        </button>
+        <input id="file-import-input" type="file" accept=".json,application/json" class="hidden" />
+      </div>
+    </div>
+  </header>
+
+  <!-- 主内容区：纯表格直接编辑 -->
+  <main class="max-w-[1520px] w-full mx-auto px-4 sm:px-6 py-5 flex-1">
+    <section class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="px-4 sm:px-5 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70">
+        <div class="flex flex-wrap items-center gap-2">
+          <h2 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+            <span class="w-1.5 h-4 bg-blue-600 rounded-full"></span>
+            多方案实时对比表
+          </h2>
+          <span class="text-xs text-slate-500">表格内直接点击修改：改售价自动算成本，改成本自动算售价；点击 ¥/% 可切换计费方式；左侧拖拽或 ▲▼ 调序</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <div class="flex items-center gap-1 bg-white border border-slate-200 rounded-lg px-2 py-0.5" title="因15%自补计入后台销售额，后台保本ROI = 基础保本ROI ÷ 0.85；无自补时可改为 1">
+            <label for="input-roi-factor" class="text-slate-600 font-medium shrink-0">ROI折算(÷):</label>
+            <input id="input-roi-factor" type="number" step="0.01" min="0.1" max="1" value="0.85"
+              class="w-12 px-1 py-0.5 text-right font-bold text-blue-700 tabular-nums focus:outline-none" />
+          </div>
+          <button id="btn-sort-price" type="button"
+            class="px-2.5 py-1 border border-slate-200 rounded-lg bg-white hover:bg-slate-50 text-slate-700 font-medium transition-colors">
+            按售价排序 ⇅
+          </button>
+          <div class="flex items-center gap-1.5">
+            <label for="select-baseline" class="text-slate-600 font-medium shrink-0">差值基准：</label>
+            <select id="select-baseline"
+              class="px-2.5 py-1 border border-slate-200 rounded-lg bg-white text-slate-800 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20">
+              <option value="">不显示差值</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto custom-scrollbar">
+        <table class="w-full text-xs border-collapse" id="live-matrix-table">
+          <thead>
+            <tr class="bg-slate-50 border-b border-slate-200 text-slate-500 whitespace-nowrap">
+              <th class="py-2.5 px-1 text-center font-medium w-10 sticky left-0 bg-slate-50 z-20">序</th>
+              <th class="py-2.5 px-1.5 text-left font-semibold sticky left-10 bg-slate-50 z-20 border-r border-slate-200">产品/方案</th>
+              <th class="py-2.5 px-1 text-right font-semibold text-blue-700">售价(¥)</th>
+              <th class="py-2.5 px-1 text-right font-semibold text-slate-800">成本(¥)</th>
+              <th class="py-2.5 px-1 text-right font-medium">运费</th>
+              <th class="py-2.5 px-1 text-right font-medium">扣点</th>
+              <th class="py-2.5 px-1 text-right font-medium">推广</th>
+              <th class="py-2.5 px-1 text-right font-medium">人工</th>
+              <th class="py-2.5 px-1 text-right font-medium">其他</th>
+              <th class="py-2.5 px-1 text-right font-medium">税费</th>
+              <th class="py-2.5 px-1 text-right font-medium">售后</th>
+              <th class="py-2.5 px-1 text-right font-medium">总成本</th>
+              <th class="py-2.5 px-1 text-right font-semibold">净利润</th>
+              <th class="py-2.5 px-1 text-right font-semibold">净利率</th>
+              <th class="py-2.5 px-1 text-right font-medium" title="保本售价 = (产品成本 + 固定费用合计) ÷ (1 - 百分比费率合计)">
+                保本价<span class="text-slate-400 cursor-help ml-0.5">?</span>
+              </th>
+              <th class="py-2.5 px-1 text-right font-medium" title="后台保本ROI = (1 ÷ 推广前净毛利率) ÷ 折算系数(默认0.85，扣除15%自补虚高)">
+                保本ROI<span class="text-slate-400 cursor-help ml-0.5">?</span>
+              </th>
+              <th class="py-2.5 px-1.5 text-center font-medium">操作</th>
+            </tr>
+          </thead>
+          <tbody id="live-matrix-tbody" class="divide-y divide-slate-100 tabular-nums">
+            <!-- JS 动态渲染所有可编辑方案行 -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- 页脚与移动端操作 -->
+  <footer class="bg-white border-t border-slate-200 py-3 px-4 text-xs text-slate-400">
+    <div class="max-w-[1520px] mx-auto flex flex-wrap items-center justify-between gap-2">
+      <span>纯静态网页 · 所有修改实时自动保存至本地浏览器，可直接部署至 GitHub Pages</span>
+      <div class="flex md:hidden items-center gap-3">
+        <button id="btn-export-csv-mobile" type="button" class="text-blue-600 font-medium">导出CSV</button>
+        <button id="btn-export-json-mobile" type="button" class="text-slate-600 font-medium">备份JSON</button>
+        <button id="btn-import-json-mobile" type="button" class="text-slate-600 font-medium">导入JSON</button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- 批量添加售价弹窗 -->
+  <div id="batch-modal-backdrop" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-[1px] flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">批量添加产品售价</h3>
+          <p class="text-xs text-slate-500 mt-0.5">默认沿用相同费率与利润率，自动反推每个售价的可承受成本</p>
+        </div>
+        <button id="batch-close-x" type="button" class="text-slate-400 hover:text-slate-600 p-1">✕</button>
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <label for="batch-prices-input" class="block text-xs font-semibold text-slate-700 mb-1">
+            输入多个售价（空格、逗号或换行分隔，也支持「名称 售价」）
+          </label>
+          <textarea id="batch-prices-input" rows="4"
+            placeholder="示例 1：899, 998, 1198, 1298, 1598&#10;示例 2（每行一个）：&#10;基础款 899&#10;升级款 1198"
+            class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 tabular-nums"></textarea>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="batch-plan-tag" class="block text-xs font-medium text-slate-600 mb-1">统一方案标签</label>
+            <input id="batch-plan-tag" type="text" value="日常价" placeholder="例如：低价 / 日常价"
+              class="w-full px-3 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500" />
+          </div>
+          <div>
+            <label for="batch-template-source" class="block text-xs font-medium text-slate-600 mb-1">其他项参数来源</label>
+            <select id="batch-template-source"
+              class="w-full px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20">
+              <option value="first">沿用第 1 行参数（相同设置）</option>
+              <option value="default">使用系统默认费率</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="batch-template-preview" class="text-[11px] text-slate-500 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 tabular-nums"></div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-1">
+        <button id="batch-cancel" type="button"
+          class="px-3.5 py-1.5 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors">
+          取消
+        </button>
+        <button id="batch-confirm" type="button"
+          class="px-4 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors">
+          确认批量添加
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 通用确认弹窗 -->
+  <div id="modal-backdrop" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-[1px] flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-sm w-full p-5 space-y-4">
+      <div>
+        <h3 id="modal-title" class="text-base font-bold text-slate-900">确认操作</h3>
+        <p id="modal-message" class="text-xs text-slate-600 mt-1.5 leading-relaxed"></p>
+      </div>
+      <div class="flex items-center justify-end gap-2">
+        <button id="modal-cancel" type="button"
+          class="px-3.5 py-1.5 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors">
+          取消
+        </button>
+        <button id="modal-confirm" type="button"
+          class="px-3.5 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors">
+          确认
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast 轻提示 -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 pointer-events-none opacity-0 translate-y-2 transition-all duration-200">
+    <div class="bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-xl shadow-lg flex items-center gap-2">
+      <span id="toast-text"></span>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'ecommerce_pricing_workbench_v1';
+
+      const FEE_DEFINITIONS = [
+        { key: 'shipping', label: '运费', defaultVal: 120, defaultUnit: 'fixed' },
+        { key: 'commission', label: '扣点', defaultVal: 8, defaultUnit: 'percent' },
+        { key: 'promo', label: '推广', defaultVal: 10, defaultUnit: 'percent' },
+        { key: 'labor', label: '人工', defaultVal: 0, defaultUnit: 'fixed' },
+        { key: 'other', label: '其他', defaultVal: 0, defaultUnit: 'fixed' },
+        { key: 'tax', label: '税费', defaultVal: 1, defaultUnit: 'percent' },
+        { key: 'afterSales', label: '售后', defaultVal: 1, defaultUnit: 'percent' }
+      ];
+
+      function makeDefaultFees() {
+        const obj = {};
+        FEE_DEFINITIONS.forEach(f => {
+          obj[f.key] = { value: f.defaultVal, unit: f.defaultUnit };
+        });
+        return obj;
+      }
+
+      function cloneFees(fees) {
+        const out = {};
+        FEE_DEFINITIONS.forEach(def => {
+          const src = fees && fees[def.key];
+          out[def.key] = {
+            value: src ? Number(src.value) || 0 : def.defaultVal,
+            unit: src && (src.unit === 'fixed' || src.unit === 'percent') ? src.unit : def.defaultUnit
+          };
+        });
+        return out;
+      }
+
+      function createInitialPlans() {
+        return [
+          { id: 'plan-1', productName: '899', planName: '日常价', mode: 'cost', price: 899, cost: 509.3, profitRate: 10, fees: makeDefaultFees() },
+          { id: 'plan-2', productName: '998', planName: '日常价', mode: 'cost', price: 998, cost: 578.6, profitRate: 10, fees: makeDefaultFees() },
+          { id: 'plan-3', productName: '1198', planName: '日常价', mode: 'cost', price: 1198, cost: 718.6, profitRate: 10, fees: makeDefaultFees() }
+        ];
+      }
+
+      let state = {
+        plans: [],
+        baselineId: '',
+        priceSortAsc: true,
+        roiFactor: 0.85
+      };
+
+      let draggingIndex = null;
+      let toastTimer = null;
+      let modalConfirmCallback = null;
+
+      // ---------- 存储 ----------
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Number.isFinite(Number(parsed.roiFactor)) && Number(parsed.roiFactor) > 0) {
+              state.roiFactor = Number(parsed.roiFactor);
+            }
+            if (Array.isArray(parsed.plans) && parsed.plans.length > 0) {
+              state.plans = parsed.plans.map(normalizePlan);
+              return;
+            }
+          }
+        } catch (e) {
+          // 忽略存储异常
+        }
+        state.plans = createInitialPlans();
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({ plans: state.plans, roiFactor: state.roiFactor }));
+        } catch (e) {
+          // 忽略存储异常
+        }
+      }
+
+      function normalizePlan(p) {
+        return {
+          id: String(p.id || ('plan-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6))),
+          productName: String(p.productName || '未命名'),
+          planName: String(p.planName || '日常价'),
+          mode: ['price', 'cost'].includes(p.mode) ? p.mode : 'cost',
+          price: Number.isFinite(Number(p.price)) ? Number(p.price) : 0,
+          cost: Number.isFinite(Number(p.cost)) ? Number(p.cost) : 0,
+          profitRate: Number.isFinite(Number(p.profitRate)) ? Number(p.profitRate) : 10,
+          fees: cloneFees(p.fees)
+        };
+      }
+
+      // ---------- 计算引擎 ----------
+      function calculatePlan(plan) {
+        let fixedFeeSum = 0;
+        let percentFeeSum = 0;
+        let percentFeeWithoutPromo = 0;
+        let fixedFeeWithoutPromo = 0;
+
+        FEE_DEFINITIONS.forEach(def => {
+          const item = plan.fees[def.key] || { value: 0, unit: def.defaultUnit };
+          const val = Number(item.value) || 0;
+          if (item.unit === 'fixed') {
+            fixedFeeSum += val;
+            if (def.key !== 'promo') fixedFeeWithoutPromo += val;
+          } else {
+            percentFeeSum += val / 100;
+            if (def.key !== 'promo') percentFeeWithoutPromo += val / 100;
+          }
+        });
+
+        let sellingPrice = Number(plan.price) || 0;
+        let productCost = Number(plan.cost) || 0;
+        const profitRate = Number(plan.profitRate) || 0;
+        let invalid = false;
+
+        if (plan.mode === 'price') {
+          const denom = 1 - percentFeeSum - (profitRate / 100);
+          if (denom <= 0.0001) {
+            invalid = true;
+            sellingPrice = 0;
+          } else {
+            sellingPrice = (productCost + fixedFeeSum) / denom;
+          }
+        } else {
+          const remainRate = 1 - percentFeeSum - (profitRate / 100);
+          productCost = sellingPrice * remainRate - fixedFeeSum;
+        }
+
+        const feeAmounts = {};
+        let totalFees = 0;
+        FEE_DEFINITIONS.forEach(def => {
+          const item = plan.fees[def.key] || { value: 0, unit: def.defaultUnit };
+          const val = Number(item.value) || 0;
+          const amount = item.unit === 'fixed' ? val : (sellingPrice * (val / 100));
+          feeAmounts[def.key] = { amount, rawVal: val, unit: item.unit };
+          totalFees += amount;
+        });
+
+        const totalCostAndFees = productCost + totalFees;
+        const netProfit = sellingPrice - totalCostAndFees;
+        const actualProfitRate = sellingPrice > 0 ? (netProfit / sellingPrice) * 100 : 0;
+        const grossMargin = sellingPrice > 0 ? ((sellingPrice - productCost) / sellingPrice) * 100 : 0;
+
+        // 保本售价 = (产品成本 + 固定费用合计) / (1 - 百分比费率合计)
+        const breakevenDenom = 1 - percentFeeSum;
+        const breakevenPrice = breakevenDenom > 0.0001 ? (productCost + fixedFeeSum) / breakevenDenom : null;
+
+        // 后台保本投产比 ROI = (1 / 推广前净毛利率) / roiFactor (默认 0.85)
+        let baseROI = null;
+        let breakevenROI = null;
+        const factor = Number(state.roiFactor) > 0 ? Number(state.roiFactor) : 0.85;
+        if (sellingPrice > 0) {
+          const prePromoProfit = sellingPrice * (1 - percentFeeWithoutPromo) - productCost - fixedFeeWithoutPromo;
+          const prePromoMargin = prePromoProfit / sellingPrice;
+          if (prePromoMargin > 0.0001) {
+            baseROI = 1 / prePromoMargin;
+            breakevenROI = baseROI / factor;
+          }
+        }
+
+        return {
+          sellingPrice,
+          productCost,
+          feeAmounts,
+          totalCostAndFees,
+          netProfit,
+          actualProfitRate,
+          grossMargin,
+          breakevenPrice,
+          baseROI,
+          breakevenROI,
+          invalid
+        };
+      }
+
+      // ---------- 格式化 ----------
+      function fmtNum(n, digits = 2) {
+        if (n === null || n === undefined || !Number.isFinite(n)) return '--';
+        return n.toLocaleString('zh-CN', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+      }
+
+      function fmtMoney(n) {
+        if (n === null || n === undefined || !Number.isFinite(n)) return '--';
+        const sign = n < 0 ? '-' : '';
+        return sign + '¥' + fmtNum(Math.abs(n), 2);
+      }
+
+      function fmtPct(n, digits = 1) {
+        if (n === null || n === undefined || !Number.isFinite(n)) return '--';
+        return n.toFixed(digits) + '%';
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        document.getElementById('toast-text').textContent = msg;
+        el.classList.remove('opacity-0', 'translate-y-2');
+        el.classList.add('opacity-100', 'translate-y-0');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          el.classList.add('opacity-0', 'translate-y-2');
+          el.classList.remove('opacity-100', 'translate-y-0');
+        }, 2200);
+      }
+
+      function openConfirmModal(title, message, onConfirm, isDanger = false) {
+        document.getElementById('modal-title').textContent = title;
+        document.getElementById('modal-message').textContent = message;
+        const btn = document.getElementById('modal-confirm');
+        btn.className = isDanger
+          ? 'px-3.5 py-1.5 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-lg transition-colors'
+          : 'px-3.5 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors';
+        modalConfirmCallback = onConfirm;
+        document.getElementById('modal-backdrop').classList.remove('hidden');
+      }
+
+      function closeConfirmModal() {
+        document.getElementById('modal-backdrop').classList.add('hidden');
+        modalConfirmCallback = null;
+      }
+
+      // ---------- 局部原地更新（输入时不丢失焦点） ----------
+      function updateAllRowOutputs() {
+        const calcs = state.plans.map(p => ({ plan: p, res: calculatePlan(p) }));
+        const baseEntry = calcs.find(c => c.plan.id === state.baselineId) || null;
+        const maxProfit = Math.max(...calcs.map(c => c.res.netProfit));
+        const maxRate = Math.max(...calcs.map(c => c.res.actualProfitRate));
+
+        const formatDelta = (val, baseVal, isPct = false) => {
+          if (!baseEntry || !Number.isFinite(val) || !Number.isFinite(baseVal)) return '';
+          const diff = val - baseVal;
+          if (Math.abs(diff) < 0.005) return '<span class="text-slate-400">基准</span>';
+          const sign = diff > 0 ? '+' : '';
+          const cls = diff > 0 ? 'text-emerald-600' : 'text-rose-500';
+          const txt = isPct ? `${sign}${diff.toFixed(1)}%` : `${sign}¥${fmtNum(diff, 2)}`;
+          return `<span class="${cls}">${txt}</span>`;
+        };
+
+        calcs.forEach(({ plan, res }) => {
+          const tr = document.querySelector(`tr[data-row-id="${plan.id}"]`);
+          if (!tr) return;
+
+          const priceInput = tr.querySelector('input[data-field="price"]');
+          const costInput = tr.querySelector('input[data-field="cost"]');
+          if (document.activeElement !== priceInput) {
+            priceInput.value = Number.isFinite(res.sellingPrice) ? Number(res.sellingPrice.toFixed(2)) : '';
+          }
+          if (document.activeElement !== costInput) {
+            costInput.value = Number.isFinite(res.productCost) ? Number(res.productCost.toFixed(2)) : '';
+          }
+
+          // 区分哪一列是自动算出的（柔和蓝底提示）
+          priceInput.classList.toggle('bg-blue-50/70', plan.mode === 'price');
+          costInput.classList.toggle('bg-blue-50/70', plan.mode === 'cost');
+
+          const grossEl = tr.querySelector('[data-out="gross"]');
+          grossEl.innerHTML = baseEntry
+            ? `毛利 ${fmtPct(res.grossMargin, 1)} · ${formatDelta(res.sellingPrice, baseEntry.res.sellingPrice)}`
+            : `毛利 ${fmtPct(res.grossMargin, 1)}`;
+
+          const costPctEl = tr.querySelector('[data-out="costPct"]');
+          const costPct = res.sellingPrice > 0 ? (res.productCost / res.sellingPrice) * 100 : 0;
+          costPctEl.textContent = res.productCost < 0 ? '成本为负' : `占 ${fmtPct(costPct, 1)}`;
+          costPctEl.className = `text-[10px] text-right pr-1 ${res.productCost < 0 ? 'text-rose-600 font-semibold' : 'text-slate-400'}`;
+
+          FEE_DEFINITIONS.forEach(def => {
+            const amtEl = tr.querySelector(`[data-out="fee-${def.key}"]`);
+            if (amtEl) amtEl.textContent = fmtMoney(res.feeAmounts[def.key].amount);
+          });
+
+          const totalCostEl = tr.querySelector('[data-out="totalCost"]');
+          if (totalCostEl) totalCostEl.textContent = fmtMoney(res.totalCostAndFees);
+
+          const isBestProfit = calcs.length > 1 && Math.abs(res.netProfit - maxProfit) < 0.01 && res.netProfit > 0;
+          const profitEl = tr.querySelector('[data-out="netProfit"]');
+          if (profitEl) {
+            profitEl.className = `font-bold ${res.netProfit >= 0 ? 'text-emerald-700' : 'text-rose-600'}`;
+            profitEl.innerHTML = `${fmtMoney(res.netProfit)}${isBestProfit ? '<span class="ml-1 text-[9px] px-1 py-0.5 rounded bg-emerald-100 text-emerald-700">优</span>' : ''}`;
+          }
+          const profitDeltaEl = tr.querySelector('[data-out="profitDelta"]');
+          if (profitDeltaEl) {
+            profitDeltaEl.innerHTML = baseEntry ? formatDelta(res.netProfit, baseEntry.res.netProfit) : '';
+          }
+
+          const isBestRate = calcs.length > 1 && Math.abs(res.actualProfitRate - maxRate) < 0.01 && res.actualProfitRate > 0;
+          const rateBadgeEl = tr.querySelector('[data-out="rateBadge"]');
+          if (rateBadgeEl) {
+            rateBadgeEl.innerHTML = (isBestRate ? '<span class="text-[9px] px-1 py-0.5 rounded bg-emerald-100 text-emerald-700">高</span>' : '') +
+              (baseEntry ? ` ${formatDelta(res.actualProfitRate, baseEntry.res.actualProfitRate, true)}` : '');
+          }
+
+          const bePriceEl = tr.querySelector('[data-out="breakevenPrice"]');
+          if (bePriceEl) bePriceEl.textContent = res.breakevenPrice !== null ? fmtMoney(res.breakevenPrice) : '--';
+
+          const beRoiEl = tr.querySelector('[data-out="breakevenROI"]');
+          if (beRoiEl) {
+            if (res.breakevenROI !== null) {
+              const showBase = Math.abs((Number(state.roiFactor) || 0.85) - 1) > 0.001;
+              beRoiEl.innerHTML = `<div class="font-semibold text-slate-800">${res.breakevenROI.toFixed(2)}</div>` +
+                (showBase ? `<div class="text-[10px] text-slate-400">基础 ${res.baseROI.toFixed(2)}</div>` : '');
+            } else {
+              beRoiEl.textContent = '--';
+            }
+          }
+        });
+      }
+
+      function updateBaselineOptions() {
+        const baselineSelect = document.getElementById('select-baseline');
+        if (state.baselineId && !state.plans.some(p => p.id === state.baselineId)) {
+          state.baselineId = '';
+        }
+        baselineSelect.innerHTML = '<option value="">不显示差值</option>' +
+          state.plans.map(p =>
+            `<option value="${p.id}" ${state.baselineId === p.id ? 'selected' : ''}>以「${escapeHtml(p.productName)} · ${escapeHtml(p.planName)}」为基准</option>`
+          ).join('');
+      }
+
+      // ---------- 完整渲染表格 ----------
+      function renderTable() {
+        document.getElementById('plan-total-badge').textContent = `${state.plans.length} 个方案`;
+        updateBaselineOptions();
+
+        const tbody = document.getElementById('live-matrix-tbody');
+        tbody.innerHTML = state.plans.map((plan, idx) => {
+          const res = calculatePlan(plan);
+          const feeCells = FEE_DEFINITIONS.map(def => {
+            const item = plan.fees[def.key];
+            const isFixed = item.unit === 'fixed';
+            const unitCls = isFixed
+              ? 'bg-sky-50 border-sky-200 text-sky-700 hover:bg-sky-100'
+              : 'bg-amber-50 border-amber-200 text-amber-700 hover:bg-amber-100';
+            return `
+              <td class="py-1.5 px-1 text-right align-middle whitespace-nowrap">
+                <div class="inline-flex items-center justify-end gap-0.5">
+                  <input type="number" step="0.5" min="0" data-fee-key="${def.key}" value="${item.value}"
+                    class="cell-input w-9 px-0.5 py-0.5 text-right text-xs font-medium text-slate-800 tabular-nums" />
+                  <button type="button" data-action="toggle-unit" data-id="${plan.id}" data-fee-key="${def.key}" title="点击切换 ¥ / %"
+                    class="row-action-btn w-4 h-5 text-[10px] font-bold rounded border leading-none flex items-center justify-center transition-colors ${unitCls}">
+                    ${isFixed ? '¥' : '%'}
+                  </button>
+                </div>
+                <div class="text-[10px] text-slate-400 pr-0.5" data-out="fee-${def.key}">${fmtMoney(res.feeAmounts[def.key].amount)}</div>
+              </td>
+            `;
+          }).join('');
+
+          return `
+            <tr data-row-id="${plan.id}" data-index="${idx}" draggable="true" class="matrix-row bg-white hover:bg-slate-50/70 transition-colors">
+              <td class="py-1.5 px-1 text-center sticky left-0 bg-white z-10">
+                <div class="inline-flex items-center text-slate-400">
+                  <span class="drag-handle cursor-grab active:cursor-grabbing pr-0.5 hover:text-slate-700 select-none text-[11px]" title="按住拖拽调序">⋮⋮</span>
+                  <div class="flex flex-col leading-none">
+                    <button type="button" data-action="up" data-index="${idx}" ${idx === 0 ? 'disabled' : ''} title="上移"
+                      class="row-action-btn w-3.5 h-3.5 rounded hover:bg-slate-200 hover:text-slate-800 disabled:opacity-25 disabled:pointer-events-none flex items-center justify-center text-[9px]">▲</button>
+                    <button type="button" data-action="down" data-index="${idx}" ${idx === state.plans.length - 1 ? 'disabled' : ''} title="下移"
+                      class="row-action-btn w-3.5 h-3.5 rounded hover:bg-slate-200 hover:text-slate-800 disabled:opacity-25 disabled:pointer-events-none flex items-center justify-center text-[9px]">▼</button>
+                  </div>
+                </div>
+              </td>
+              <td class="py-1.5 px-1.5 text-left sticky left-10 bg-white z-10 border-r border-slate-200">
+                <input type="text" data-field="productName" value="${escapeHtml(plan.productName)}" placeholder="产品名"
+                  class="cell-input w-[72px] px-1 py-0.5 text-xs font-bold text-slate-900 block" />
+                <input type="text" data-field="planName" value="${escapeHtml(plan.planName)}" placeholder="方案标签"
+                  class="cell-input w-[72px] px-1 py-0 text-[10px] text-slate-500 block" />
+              </td>
+              <td class="py-1.5 px-1 text-right whitespace-nowrap">
+                <input type="number" step="1" min="0" data-field="price" value="${Number(res.sellingPrice.toFixed(2))}"
+                  class="cell-input w-16 px-1 py-0.5 text-right text-xs font-bold text-blue-700 tabular-nums" />
+                <div class="text-[10px] text-slate-400 pr-1" data-out="gross"></div>
+              </td>
+              <td class="py-1.5 px-1 text-right whitespace-nowrap">
+                <input type="number" step="1" min="0" data-field="cost" value="${Number(res.productCost.toFixed(2))}"
+                  class="cell-input w-16 px-1 py-0.5 text-right text-xs font-semibold text-slate-800 tabular-nums" />
+                <div class="text-[10px] text-slate-400 pr-1" data-out="costPct"></div>
+              </td>
+              ${feeCells}
+              <td class="py-1.5 px-1.5 text-right text-slate-700 font-medium whitespace-nowrap" data-out="totalCost">${fmtMoney(res.totalCostAndFees)}</td>
+              <td class="py-1.5 px-1.5 text-right whitespace-nowrap">
+                <div data-out="netProfit"></div>
+                <div class="text-[10px]" data-out="profitDelta"></div>
+              </td>
+              <td class="py-1.5 px-1 text-right whitespace-nowrap">
+                <div class="inline-flex items-center justify-end gap-0.5">
+                  <input type="number" step="0.5" data-field="profitRate" value="${plan.profitRate}"
+                    class="cell-input w-10 px-0.5 py-0.5 text-right text-xs font-bold text-emerald-700 tabular-nums" />
+                  <span class="text-[10px] text-slate-400">%</span>
+                </div>
+                <div class="text-[10px] pr-1" data-out="rateBadge"></div>
+              </td>
+              <td class="py-1.5 px-1.5 text-right text-slate-700 whitespace-nowrap" data-out="breakevenPrice"></td>
+              <td class="py-1.5 px-1.5 text-right text-slate-700 whitespace-nowrap" data-out="breakevenROI"></td>
+              <td class="py-1.5 px-1.5 text-center whitespace-nowrap">
+                <div class="inline-flex items-center gap-1">
+                  <button type="button" data-action="sync" data-id="${plan.id}" title="将本行的7项费用与净利率同步到全部行"
+                    class="row-action-btn px-1.5 py-1 text-[10px] rounded bg-slate-100 hover:bg-indigo-100 hover:text-indigo-700 text-slate-600 transition-colors">
+                    同步
+                  </button>
+                  <button type="button" data-action="dup" data-id="${plan.id}" title="复制本行"
+                    class="row-action-btn px-1.5 py-1 text-[10px] rounded bg-slate-100 hover:bg-blue-100 hover:text-blue-700 text-slate-600 transition-colors">
+                    复制
+                  </button>
+                  <button type="button" data-action="del" data-id="${plan.id}" title="删除本行"
+                    class="row-action-btn px-1.5 py-1 text-[10px] rounded bg-slate-100 hover:bg-rose-100 hover:text-rose-700 text-slate-500 transition-colors">
+                    删
+                  </button>
+                </div>
+              </td>
+            </tr>
+          `;
+        }).join('');
+
+        bindTableRowEvents();
+        updateAllRowOutputs();
+      }
+
+      function bindTableRowEvents() {
+        const tbody = document.getElementById('live-matrix-tbody');
+
+        tbody.querySelectorAll('.matrix-row').forEach(tr => {
+          const rowId = tr.dataset.rowId;
+          const getPlan = () => state.plans.find(p => p.id === rowId);
+
+          // 文本输入：产品名 & 方案名
+          tr.querySelectorAll('input[data-field="productName"], input[data-field="planName"]').forEach(inp => {
+            inp.addEventListener('input', () => {
+              const p = getPlan();
+              if (!p) return;
+              p[inp.dataset.field] = inp.value;
+              saveState();
+              updateBaselineOptions();
+            });
+          });
+
+          // 售价输入 → 自动反推成本
+          const priceInp = tr.querySelector('input[data-field="price"]');
+          priceInp.addEventListener('input', () => {
+            const p = getPlan();
+            if (!p) return;
+            p.mode = 'cost';
+            p.price = parseFloat(priceInp.value) || 0;
+            saveState();
+            updateAllRowOutputs();
+          });
+
+          // 成本输入 → 自动正推售价
+          const costInp = tr.querySelector('input[data-field="cost"]');
+          costInp.addEventListener('input', () => {
+            const p = getPlan();
+            if (!p) return;
+            p.mode = 'price';
+            p.cost = parseFloat(costInp.value) || 0;
+            saveState();
+            updateAllRowOutputs();
+          });
+
+          // 净利率输入 → 按当前方向重算
+          const rateInp = tr.querySelector('input[data-field="profitRate"]');
+          rateInp.addEventListener('input', () => {
+            const p = getPlan();
+            if (!p) return;
+            p.profitRate = parseFloat(rateInp.value) || 0;
+            saveState();
+            updateAllRowOutputs();
+          });
+
+          // 7 项费用数值输入
+          tr.querySelectorAll('input[data-fee-key]').forEach(inp => {
+            inp.addEventListener('input', () => {
+              const p = getPlan();
+              if (!p) return;
+              p.fees[inp.dataset.feeKey].value = parseFloat(inp.value) || 0;
+              saveState();
+              updateAllRowOutputs();
+            });
+          });
+
+          // 防止在输入框里拖选文本时触发行拖拽
+          tr.querySelectorAll('input').forEach(inp => {
+            inp.addEventListener('mousedown', () => tr.setAttribute('draggable', 'false'));
+            inp.addEventListener('mouseup', () => tr.setAttribute('draggable', 'true'));
+            inp.addEventListener('blur', () => tr.setAttribute('draggable', 'true'));
+          });
+
+          // 拖拽排序
+          tr.addEventListener('dragstart', e => {
+            draggingIndex = Number(tr.dataset.index);
+            tr.classList.add('dragging-row');
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/plain', String(draggingIndex));
+          });
+
+          tr.addEventListener('dragover', e => {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+            tbody.querySelectorAll('.drag-over-row').forEach(r => r.classList.remove('drag-over-row'));
+            const targetIdx = Number(tr.dataset.index);
+            if (draggingIndex !== null && targetIdx !== draggingIndex) {
+              tr.classList.add('drag-over-row');
+            }
+          });
+
+          tr.addEventListener('dragleave', () => tr.classList.remove('drag-over-row'));
+
+          tr.addEventListener('drop', e => {
+            e.preventDefault();
+            tr.classList.remove('drag-over-row');
+            const targetIdx = Number(tr.dataset.index);
+            if (draggingIndex !== null && Number.isFinite(targetIdx) && draggingIndex !== targetIdx) {
+              movePlan(draggingIndex, targetIdx);
+            }
+          });
+
+          tr.addEventListener('dragend', () => {
+            draggingIndex = null;
+            tbody.querySelectorAll('.dragging-row, .drag-over-row').forEach(r => {
+              r.classList.remove('dragging-row', 'drag-over-row');
+            });
+          });
+        });
+
+        // 行内按钮：单位切换 / 上下移动 / 同步 / 复制 / 删除
+        tbody.querySelectorAll('.row-action-btn').forEach(btn => {
+          btn.addEventListener('click', e => {
+            e.stopPropagation();
+            const action = btn.dataset.action;
+            if (action === 'toggle-unit') {
+              const p = state.plans.find(item => item.id === btn.dataset.id);
+              if (!p) return;
+              const key = btn.dataset.feeKey;
+              p.fees[key].unit = p.fees[key].unit === 'fixed' ? 'percent' : 'fixed';
+              saveState();
+              renderTable();
+            } else if (action === 'up') {
+              const i = Number(btn.dataset.index);
+              movePlan(i, i - 1);
+            } else if (action === 'down') {
+              const i = Number(btn.dataset.index);
+              movePlan(i, i + 1);
+            } else if (action === 'sync') {
+              syncFeesFromPlan(btn.dataset.id);
+            } else if (action === 'dup') {
+              duplicatePlanById(btn.dataset.id);
+            } else if (action === 'del') {
+              deletePlanById(btn.dataset.id);
+            }
+          });
+        });
+      }
+
+      function movePlan(fromIndex, toIndex) {
+        if (fromIndex === toIndex || toIndex < 0 || toIndex >= state.plans.length) return;
+        const [moved] = state.plans.splice(fromIndex, 1);
+        state.plans.splice(toIndex, 0, moved);
+        saveState();
+        renderTable();
+      }
+
+      function syncFeesFromPlan(id) {
+        const src = state.plans.find(p => p.id === id);
+        if (!src) return;
+        openConfirmModal(
+          '同步费率到全部行',
+          `将「${src.productName}」的 7 项费用设置和净利率 (${src.profitRate}%) 应用到表格中所有 ${state.plans.length} 行吗？`,
+          () => {
+            state.plans.forEach(p => {
+              if (p.id !== src.id) {
+                p.fees = cloneFees(src.fees);
+                p.profitRate = src.profitRate;
+              }
+            });
+            saveState();
+            renderTable();
+            showToast('已同步费率与净利率到全部行');
+          },
+          false
+        );
+      }
+
+      function duplicatePlanById(id) {
+        const idx = state.plans.findIndex(p => p.id === id);
+        if (idx === -1) return;
+        const src = state.plans[idx];
+        const copy = JSON.parse(JSON.stringify(src));
+        copy.id = 'plan-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5);
+        copy.planName = src.planName + ' (副本)';
+        state.plans.splice(idx + 1, 0, copy);
+        saveState();
+        renderTable();
+        showToast(`已复制「${src.productName}」`);
+      }
+
+      function deletePlanById(id) {
+        if (state.plans.length <= 1) {
+          showToast('至少需要保留 1 行方案');
+          return;
+        }
+        const target = state.plans.find(p => p.id === id);
+        if (!target) return;
+        openConfirmModal(
+          '删除方案',
+          `确定要删除「${target.productName} · ${target.planName}」吗？`,
+          () => {
+            state.plans = state.plans.filter(p => p.id !== id);
+            if (state.baselineId === id) state.baselineId = '';
+            saveState();
+            renderTable();
+            showToast('已删除');
+          },
+          true
+        );
+      }
+
+      // ---------- 批量添加售价 ----------
+      function updateBatchTemplatePreview() {
+        const source = document.getElementById('batch-template-source').value;
+        const first = state.plans[0];
+        const fees = source === 'first' && first ? first.fees : makeDefaultFees();
+        const profitRate = source === 'first' && first ? first.profitRate : 10;
+        const parts = FEE_DEFINITIONS.map(def => {
+          const item = fees[def.key];
+          return `${def.label} ${item.unit === 'fixed' ? '¥' + item.value : item.value + '%'}`;
+        });
+        document.getElementById('batch-template-preview').textContent =
+          `将沿用参数：${parts.join(' / ')} / 净利率 ${profitRate}%`;
+      }
+
+      function openBatchModal() {
+        const first = state.plans[0];
+        document.getElementById('batch-plan-tag').value = first ? first.planName : '日常价';
+        document.getElementById('batch-prices-input').value = '';
+        updateBatchTemplatePreview();
+        document.getElementById('batch-modal-backdrop').classList.remove('hidden');
+        setTimeout(() => document.getElementById('batch-prices-input').focus(), 40);
+      }
+
+      function closeBatchModal() {
+        document.getElementById('batch-modal-backdrop').classList.add('hidden');
+      }
+
+      function parseBatchPrices(rawText) {
+        const results = [];
+        const lines = rawText.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+        lines.forEach(line => {
+          if (/[,，、;；]/.test(line)) {
+            line.split(/[,，、;；\s]+/).map(s => s.trim()).filter(Boolean).forEach(token => {
+              const num = parseFloat(token.replace(/^[¥￥]/, ''));
+              if (Number.isFinite(num) && num > 0) results.push({ name: String(num), price: num });
+            });
+            return;
+          }
+          const tokens = line.split(/\s+/).filter(Boolean);
+          const allNumbers = tokens.every(t => /^[¥￥]?\d+(\.\d+)?$/.test(t));
+          if (allNumbers) {
+            tokens.forEach(t => {
+              const num = parseFloat(t.replace(/^[¥￥]/, ''));
+              if (num > 0) results.push({ name: String(num), price: num });
+            });
+          } else if (tokens.length >= 2) {
+            const num = parseFloat(tokens[tokens.length - 1].replace(/^[¥￥]/, ''));
+            if (Number.isFinite(num) && num > 0) {
+              results.push({ name: tokens.slice(0, -1).join(' '), price: num });
+            }
+          }
+        });
+        return results;
+      }
+
+      function confirmBatchAdd() {
+        const raw = document.getElementById('batch-prices-input').value.trim();
+        const items = parseBatchPrices(raw);
+        if (items.length === 0) {
+          showToast('未识别到有效售价，请输入数字（如 899, 998, 1198）');
+          return;
+        }
+        const tag = document.getElementById('batch-plan-tag').value.trim() || '日常价';
+        const source = document.getElementById('batch-template-source').value;
+        const first = state.plans[0];
+        const baseFees = source === 'first' && first ? first.fees : makeDefaultFees();
+        const baseProfit = source === 'first' && first ? first.profitRate : 10;
+
+        items.forEach((item, idx) => {
+          const newPlan = {
+            id: 'plan-' + Date.now() + '-' + idx + '-' + Math.random().toString(36).slice(2, 5),
+            productName: item.name,
+            planName: tag,
+            mode: 'cost',
+            price: item.price,
+            cost: 0,
+            profitRate: baseProfit,
+            fees: cloneFees(baseFees)
+          };
+          const calc = calculatePlan(newPlan);
+          newPlan.cost = Number.isFinite(calc.productCost) ? Number(calc.productCost.toFixed(2)) : 0;
+          state.plans.push(newPlan);
+        });
+
+        saveState();
+        closeBatchModal();
+        renderTable();
+        showToast(`已批量添加 ${items.length} 个售价并自动反推成本`);
+      }
+
+      // ---------- 导出与导入 ----------
+      function downloadFile(filename, content, mimeType) {
+        const blob = new Blob([content], { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }
+
+      function exportCSV() {
+        const headers = [
+          '产品名称', '方案标签', '售价(¥)', '产品成本(¥)', '产品毛利率(%)',
+          '运费(¥)', '扣点(¥)', '推广(¥)', '人工(¥)', '其他(¥)', '税费(¥)', '售后(¥)',
+          '总成本费用(¥)', '净利润(¥)', '实际净利率(%)', '保本售价(¥)', '保本ROI'
+        ];
+        const esc = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+
+        const rows = state.plans.map(p => {
+          const r = calculatePlan(p);
+          return [
+            p.productName,
+            p.planName,
+            r.sellingPrice.toFixed(2),
+            r.productCost.toFixed(2),
+            r.grossMargin.toFixed(2),
+            r.feeAmounts.shipping.amount.toFixed(2),
+            r.feeAmounts.commission.amount.toFixed(2),
+            r.feeAmounts.promo.amount.toFixed(2),
+            r.feeAmounts.labor.amount.toFixed(2),
+            r.feeAmounts.other.amount.toFixed(2),
+            r.feeAmounts.tax.amount.toFixed(2),
+            r.feeAmounts.afterSales.amount.toFixed(2),
+            r.totalCostAndFees.toFixed(2),
+            r.netProfit.toFixed(2),
+            r.actualProfitRate.toFixed(2),
+            r.breakevenPrice !== null ? r.breakevenPrice.toFixed(2) : '',
+            r.breakevenROI !== null ? r.breakevenROI.toFixed(2) : ''
+          ].map(esc).join(',');
+        });
+
+        const csv = '\uFEFF' + [headers.map(esc).join(','), ...rows].join('\r\n');
+        downloadFile(`定价核算表_${new Date().toISOString().slice(0, 10)}.csv`, csv, 'text/csv;charset=utf-8;');
+        showToast('已导出 Excel 兼容 CSV 文件');
+      }
+
+      function exportJSON() {
+        const payload = JSON.stringify({ version: 3, exportedAt: new Date().toISOString(), plans: state.plans }, null, 2);
+        downloadFile(`定价方案备份_${new Date().toISOString().slice(0, 10)}.json`, payload, 'application/json');
+        showToast('已导出 JSON 备份文件');
+      }
+
+      // ---------- 绑定全局事件 ----------
+      function bindEvents() {
+        document.getElementById('btn-open-batch').addEventListener('click', openBatchModal);
+        document.getElementById('batch-close-x').addEventListener('click', closeBatchModal);
+        document.getElementById('batch-cancel').addEventListener('click', closeBatchModal);
+        document.getElementById('batch-confirm').addEventListener('click', confirmBatchAdd);
+        document.getElementById('batch-template-source').addEventListener('change', updateBatchTemplatePreview);
+        document.getElementById('batch-modal-backdrop').addEventListener('click', e => {
+          if (e.target.id === 'batch-modal-backdrop') closeBatchModal();
+        });
+
+        document.getElementById('btn-add-plan').addEventListener('click', () => {
+          const ref = state.plans[state.plans.length - 1];
+          const newPlan = {
+            id: 'plan-' + Date.now(),
+            productName: '1298',
+            planName: ref ? ref.planName : '日常价',
+            mode: 'cost',
+            price: 1298,
+            cost: 0,
+            profitRate: ref ? ref.profitRate : 10,
+            fees: ref ? cloneFees(ref.fees) : makeDefaultFees()
+          };
+          const calc = calculatePlan(newPlan);
+          newPlan.cost = Number.isFinite(calc.productCost) ? Number(calc.productCost.toFixed(2)) : 0;
+          state.plans.push(newPlan);
+          saveState();
+          renderTable();
+          showToast('已新增一行（已沿用上一行费率）');
+        });
+
+        document.getElementById('btn-sort-price').addEventListener('click', () => {
+          const dir = state.priceSortAsc ? 1 : -1;
+          state.plans.sort((a, b) => (calculatePlan(a).sellingPrice - calculatePlan(b).sellingPrice) * dir);
+          state.priceSortAsc = !state.priceSortAsc;
+          document.getElementById('btn-sort-price').textContent = state.priceSortAsc ? '按售价排序 ↑' : '按售价排序 ↓';
+          saveState();
+          renderTable();
+          showToast(state.priceSortAsc ? '已按售价从高到低排序' : '已按售价从低到高排序');
+        });
+
+        const roiFactorInput = document.getElementById('input-roi-factor');
+        roiFactorInput.value = state.roiFactor;
+        roiFactorInput.addEventListener('input', e => {
+          const val = parseFloat(e.target.value);
+          if (Number.isFinite(val) && val > 0 && val <= 1) {
+            state.roiFactor = val;
+            saveState();
+            updateAllRowOutputs();
+          }
+        });
+
+        document.getElementById('select-baseline').addEventListener('change', e => {
+          state.baselineId = e.target.value;
+          updateAllRowOutputs();
+        });
+
+        document.getElementById('btn-export-csv').addEventListener('click', exportCSV);
+        document.getElementById('btn-export-csv-mobile').addEventListener('click', exportCSV);
+        document.getElementById('btn-export-json').addEventListener('click', exportJSON);
+        document.getElementById('btn-export-json-mobile').addEventListener('click', exportJSON);
+
+        const triggerImport = () => document.getElementById('file-import-input').click();
+        document.getElementById('btn-import-json').addEventListener('click', triggerImport);
+        document.getElementById('btn-import-json-mobile').addEventListener('click', triggerImport);
+
+        document.getElementById('file-import-input').addEventListener('change', e => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            try {
+              const parsed = JSON.parse(String(reader.result));
+              const list = Array.isArray(parsed) ? parsed : parsed.plans;
+              if (!Array.isArray(list) || list.length === 0) {
+                showToast('JSON 格式无效');
+                return;
+              }
+              state.plans = list.map(normalizePlan);
+              saveState();
+              renderTable();
+              showToast(`成功导入 ${state.plans.length} 行方案`);
+            } catch (err) {
+              showToast('解析 JSON 失败');
+            }
+          };
+          reader.readAsText(file);
+          e.target.value = '';
+        });
+
+        document.getElementById('modal-cancel').addEventListener('click', closeConfirmModal);
+        document.getElementById('modal-confirm').addEventListener('click', () => {
+          if (typeof modalConfirmCallback === 'function') modalConfirmCallback();
+          closeConfirmModal();
+        });
+        document.getElementById('modal-backdrop').addEventListener('click', e => {
+          if (e.target.id === 'modal-backdrop') closeConfirmModal();
+        });
+      }
+
+      loadState();
+      bindEvents();
+      renderTable();
+    })();
+  </script>
+</body>
+</html>
